@@ -19,6 +19,17 @@ import (
 // ApiClient must stay comparable, as it was before hierarchical groups: this fails to compile otherwise.
 var _ map[ApiClient]struct{}
 
+// The group methods keep the signatures they have always had, so an application's own interface or
+// mock written against them still compiles.
+var _ interface {
+	GroupSet(ctx context.Context, groupKey, groupID string, set map[string]any) error
+	GroupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any) error
+	GroupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string) error
+	GroupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any) error
+	GroupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any) error
+	GroupDelete(ctx context.Context, groupKey, groupID string) error
+} = (*ApiClient)(nil)
+
 type capturedRequest struct {
 	url  string // path and fragment, e.g. /groups#group-set
 	body []byte
@@ -582,7 +593,7 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 	t.Run("$company_id modifier adds top level company id", func(t *testing.T) {
 		requests := captureRequests(t)
 
-		require.NoError(t, hgClient().GroupSet(ctx, "department", "finance", props, map[string]any{"$company_id": "acme"}))
+		require.NoError(t, hgClient().GroupSetWithModifiers(ctx, "department", "finance", props, map[string]any{"$company_id": "acme"}))
 
 		require.Len(t, *requests, 1)
 		require.Equal(t, groupSetUrl, (*requests)[0].url)
@@ -595,30 +606,32 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 		mp := hgClient()
 
 		requests := captureRequests(t)
-		require.NoError(t, mp.GroupSet(ctx, "$user_id", "user_123", map[string]any{"role": "admin"}, map[string]any{"$company_id": "acme"}))
+		require.NoError(t, mp.GroupSetWithModifiers(ctx, "$user_id", "user_123", map[string]any{"role": "admin"}, map[string]any{"$company_id": "acme"}))
 		_, user := onlyMessage(t, *requests)
 		require.Equal(t, "$user_id", user["$group_key"])
 		require.Equal(t, "user_123", user["$group_id"])
 		require.Equal(t, "acme", user["$company_id"])
 
 		requests = captureRequests(t)
-		require.NoError(t, mp.GroupSet(ctx, "$company_id", "acme", map[string]any{"tier": "ent"}, map[string]any{"$company_id": "acme"}))
+		require.NoError(t, mp.GroupSetWithModifiers(ctx, "$company_id", "acme", map[string]any{"tier": "ent"}, map[string]any{"$company_id": "acme"}))
 		_, company := onlyMessage(t, *requests)
 		require.Equal(t, "$company_id", company["$group_key"])
 		require.Equal(t, "acme", company["$group_id"])
 		require.Equal(t, "acme", company["$company_id"])
 	})
 
-	groupCalls := func(mp *ApiClient, groupKey, groupID string, modifiers ...map[string]any) []func() error {
+	groupCalls := func(mp *ApiClient, groupKey, groupID string, modifiers map[string]any) []func() error {
 		return []func() error{
-			func() error { return mp.GroupSet(ctx, groupKey, groupID, props, modifiers...) },
-			func() error { return mp.GroupSetOnce(ctx, groupKey, groupID, props, modifiers...) },
-			func() error { return mp.GroupDelete(ctx, groupKey, groupID, modifiers...) },
-			func() error { return mp.GroupRemoveListProperty(ctx, groupKey, groupID, props, modifiers...) },
+			func() error { return mp.GroupSetWithModifiers(ctx, groupKey, groupID, props, modifiers) },
+			func() error { return mp.GroupSetOnceWithModifiers(ctx, groupKey, groupID, props, modifiers) },
+			func() error { return mp.GroupDeleteWithModifiers(ctx, groupKey, groupID, modifiers) },
+			func() error { return mp.GroupRemoveListPropertyWithModifiers(ctx, groupKey, groupID, props, modifiers) },
 			func() error {
-				return mp.GroupUnionListProperty(ctx, groupKey, groupID, map[string]any{"tags": []string{"a"}}, modifiers...)
+				return mp.GroupUnionListPropertyWithModifiers(ctx, groupKey, groupID, map[string]any{"tags": []string{"a"}}, modifiers)
 			},
-			func() error { return mp.GroupDeleteProperty(ctx, groupKey, groupID, []string{"plan"}, modifiers...) },
+			func() error {
+				return mp.GroupDeletePropertyWithModifiers(ctx, groupKey, groupID, []string{"plan"}, modifiers)
+			},
 		}
 	}
 
@@ -638,7 +651,7 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 
 	t.Run("hierarchical group without company is rejected", func(t *testing.T) {
 		requests := captureRequests(t)
-		for _, call := range groupCalls(hgClient(), "department", "finance") {
+		for _, call := range groupCalls(hgClient(), "department", "finance", nil) {
 			err := call()
 			require.ErrorIs(t, err, ErrCompanyRequired)
 			require.Contains(t, err.Error(), "$company_id modifier")
@@ -673,7 +686,7 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 		}
 
 		requests := captureRequests(t)
-		require.NoError(t, legacyClient().GroupSet(ctx, "company", "acme", map[string]any{"plan": "x"}, map[string]any{"$company_id": ""}))
+		require.NoError(t, legacyClient().GroupSetWithModifiers(ctx, "company", "acme", map[string]any{"plan": "x"}, map[string]any{"$company_id": ""}))
 		require.JSONEq(t, `[{"$token":"token","$group_key":"company","$group_id":"acme","$set":{"plan":"x"},"$company_id":""}]`,
 			string((*requests)[0].body))
 	})
@@ -714,7 +727,7 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 	t.Run("company group without a company is still company required", func(t *testing.T) {
 		// The top-level company is not taken from the group id.
 		requests := captureRequests(t)
-		for _, call := range groupCalls(hgClient(), "$company_id", "globex") {
+		for _, call := range groupCalls(hgClient(), "$company_id", "globex", nil) {
 			require.ErrorIs(t, call(), ErrCompanyRequired)
 		}
 		require.Empty(t, *requests)
@@ -723,7 +736,7 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 	t.Run("legacy client sends a different company group as given", func(t *testing.T) {
 		requests := captureRequests(t)
 
-		require.NoError(t, legacyClient().GroupSet(ctx, "$company_id", "globex", map[string]any{"plan": "pro"}, map[string]any{"$company_id": "acme"}))
+		require.NoError(t, legacyClient().GroupSetWithModifiers(ctx, "$company_id", "globex", map[string]any{"plan": "pro"}, map[string]any{"$company_id": "acme"}))
 
 		require.Len(t, *requests, 1)
 		require.JSONEq(t,
@@ -744,12 +757,12 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 	t.Run("$company_id modifier must be a string or an integer", func(t *testing.T) {
 		requests := captureRequests(t)
 		for _, company := range []any{1.5, true, []string{"acme"}} {
-			err := hgClient().GroupSet(ctx, "department", "finance", props, map[string]any{"$company_id": company})
+			err := hgClient().GroupSetWithModifiers(ctx, "department", "finance", props, map[string]any{"$company_id": company})
 			require.ErrorIs(t, err, ErrInvalidIdentity)
 		}
 		require.Empty(t, *requests)
 
-		require.NoError(t, hgClient().GroupSet(ctx, "department", "finance", props, map[string]any{"$company_id": 42}))
+		require.NoError(t, hgClient().GroupSetWithModifiers(ctx, "department", "finance", props, map[string]any{"$company_id": 42}))
 		_, message := onlyMessage(t, *requests)
 		require.Equal(t, "42", message["$company_id"])
 	})
@@ -757,7 +770,7 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 	t.Run("other modifiers are sent as top level keys", func(t *testing.T) {
 		requests := captureRequests(t)
 
-		require.NoError(t, hgClient().GroupSet(ctx, "department", "finance", props,
+		require.NoError(t, hgClient().GroupSetWithModifiers(ctx, "department", "finance", props,
 			map[string]any{"$company_id": "acme", "$ignore_time": true}))
 
 		require.JSONEq(t,
@@ -787,18 +800,9 @@ func TestHierarchicalGroupProfiles(t *testing.T) {
 		require.Empty(t, *requests)
 
 		// a legacy client sends them as given
-		require.NoError(t, legacyClient().GroupSet(ctx, "department", "finance", props, map[string]any{"$ignore_alias": true}))
+		require.NoError(t, legacyClient().GroupSetWithModifiers(ctx, "department", "finance", props, map[string]any{"$ignore_alias": true}))
 		_, message := onlyMessage(t, *requests)
 		require.Equal(t, true, message["$ignore_alias"])
-	})
-
-	t.Run("the last modifiers map wins", func(t *testing.T) {
-		requests := captureRequests(t)
-
-		require.NoError(t, hgClient().GroupSet(ctx, "department", "finance", props, map[string]any{"$company_id": "globex"}, map[string]any{"$company_id": "acme"}))
-
-		_, message := onlyMessage(t, *requests)
-		require.Equal(t, "acme", message["$company_id"])
 	})
 }
 
@@ -1219,11 +1223,11 @@ func TestHierarchicalGroupsRefusesWhitespaceIDs(t *testing.T) {
 
 	t.Run("$company_id modifier with a whitespace-only company", func(t *testing.T) {
 		requests := captureRequests(t)
-		err := hgClient().GroupSet(ctx, "department", "finance", map[string]any{"plan": "pro"}, map[string]any{"$company_id": "  "})
+		err := hgClient().GroupSetWithModifiers(ctx, "department", "finance", map[string]any{"plan": "pro"}, map[string]any{"$company_id": "  "})
 		require.ErrorIs(t, err, ErrInvalidIdentity)
 		require.Empty(t, *requests)
 
-		require.NoError(t, hgClient().GroupSet(ctx, "department", "finance", map[string]any{"plan": "pro"}, map[string]any{"$company_id": " acme "}))
+		require.NoError(t, hgClient().GroupSetWithModifiers(ctx, "department", "finance", map[string]any{"plan": "pro"}, map[string]any{"$company_id": " acme "}))
 		_, message := onlyMessage(t, *requests)
 		require.Equal(t, " acme ", message["$company_id"])
 	})
@@ -1332,7 +1336,7 @@ func TestHierarchicalGroupsRefusesPipeIDs(t *testing.T) {
 
 	t.Run("$company_id modifier with | in the company", func(t *testing.T) {
 		requests := captureRequests(t)
-		err := hgClient().GroupSet(ctx, "department", "finance", map[string]any{"plan": "pro"}, map[string]any{"$company_id": "ac|me"})
+		err := hgClient().GroupSetWithModifiers(ctx, "department", "finance", map[string]any{"plan": "pro"}, map[string]any{"$company_id": "ac|me"})
 		require.ErrorIs(t, err, ErrInvalidIdentity)
 		require.ErrorContains(t, err, "containing |")
 		require.Empty(t, *requests)

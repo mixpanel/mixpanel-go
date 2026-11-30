@@ -571,11 +571,17 @@ type groupSetPropertyPayload struct {
 // GroupUpdateProperty calls the Group Update Property API
 // https://developer.mixpanel.com/reference/group-set-property
 //
-// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
-// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
-// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
-// ErrInvalidIdentity.
-func (a *ApiClient) GroupSet(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers ...map[string]any) error {
+// A hierarchical groups client needs a company on every group profile update, so on one this call
+// returns ErrCompanyRequired; use GroupSetWithModifiers.
+func (a *ApiClient) GroupSet(ctx context.Context, groupKey, groupID string, set map[string]any) error {
+	return a.GroupSetWithModifiers(ctx, groupKey, groupID, set, nil)
+}
+
+// GroupSetWithModifiers is GroupSet with modifiers, the extra top-level keys of the message. A
+// hierarchical groups client needs a $company_id modifier, map[string]any{"$company_id": companyID},
+// else it returns ErrCompanyRequired, and a $company_id group whose id differs from that company
+// returns ErrInvalidIdentity.
+func (a *ApiClient) GroupSetWithModifiers(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers map[string]any) error {
 	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
@@ -607,11 +613,17 @@ type groupSetOncePropertyPayload struct {
 // GroupSetOnce calls the Group Set Property Once API
 // https://developer.mixpanel.com/reference/group-set-property-once
 //
-// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
-// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
-// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
-// ErrInvalidIdentity.
-func (a *ApiClient) GroupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers ...map[string]any) error {
+// A hierarchical groups client needs a company on every group profile update, so on one this call
+// returns ErrCompanyRequired; use GroupSetOnceWithModifiers.
+func (a *ApiClient) GroupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any) error {
+	return a.GroupSetOnceWithModifiers(ctx, groupKey, groupID, set, nil)
+}
+
+// GroupSetOnceWithModifiers is GroupSetOnce with modifiers, the extra top-level keys of the message. A
+// hierarchical groups client needs a $company_id modifier, map[string]any{"$company_id": companyID},
+// else it returns ErrCompanyRequired, and a $company_id group whose id differs from that company
+// returns ErrInvalidIdentity.
+func (a *ApiClient) GroupSetOnceWithModifiers(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers map[string]any) error {
 	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
@@ -643,11 +655,17 @@ type groupDeletePropertyPayload struct {
 // GroupDeleteProperty calls the group delete property API
 // https://developer.mixpanel.com/reference/group-delete-property
 //
-// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
-// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
-// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
-// ErrInvalidIdentity.
-func (a *ApiClient) GroupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string, modifiers ...map[string]any) error {
+// A hierarchical groups client needs a company on every group profile update, so on one this call
+// returns ErrCompanyRequired; use GroupDeletePropertyWithModifiers.
+func (a *ApiClient) GroupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string) error {
+	return a.GroupDeletePropertyWithModifiers(ctx, groupKey, groupID, unset, nil)
+}
+
+// GroupDeletePropertyWithModifiers is GroupDeleteProperty with modifiers, the extra top-level keys of the message. A
+// hierarchical groups client needs a $company_id modifier, map[string]any{"$company_id": companyID},
+// else it returns ErrCompanyRequired, and a $company_id group whose id differs from that company
+// returns ErrInvalidIdentity.
+func (a *ApiClient) GroupDeletePropertyWithModifiers(ctx context.Context, groupKey, groupID string, unset []string, modifiers map[string]any) error {
 	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
@@ -679,11 +697,17 @@ type groupRemoveListPropertyPayload struct {
 // GroupRemoveListProperty calls the Groups Remove from List Property API
 // https://developer.mixpanel.com/reference/group-remove-from-list-property
 //
-// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
-// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
-// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
-// ErrInvalidIdentity.
-func (a *ApiClient) GroupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any, modifiers ...map[string]any) error {
+// A hierarchical groups client needs a company on every group profile update, so on one this call
+// returns ErrCompanyRequired; use GroupRemoveListPropertyWithModifiers.
+func (a *ApiClient) GroupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any) error {
+	return a.GroupRemoveListPropertyWithModifiers(ctx, groupKey, groupID, remove, nil)
+}
+
+// GroupRemoveListPropertyWithModifiers is GroupRemoveListProperty with modifiers, the extra top-level keys of the message. A
+// hierarchical groups client needs a $company_id modifier, map[string]any{"$company_id": companyID},
+// else it returns ErrCompanyRequired, and a $company_id group whose id differs from that company
+// returns ErrInvalidIdentity.
+func (a *ApiClient) GroupRemoveListPropertyWithModifiers(ctx context.Context, groupKey, groupID string, remove map[string]any, modifiers map[string]any) error {
 	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
@@ -715,11 +739,17 @@ type groupUnionListPropertyPayload struct {
 // GroupUnionListProperty calls the Groups Remove from Union Property API
 // https://developer.mixpanel.com/reference/group-union
 //
-// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
-// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
-// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
-// ErrInvalidIdentity.
-func (a *ApiClient) GroupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any, modifiers ...map[string]any) error {
+// A hierarchical groups client needs a company on every group profile update, so on one this call
+// returns ErrCompanyRequired; use GroupUnionListPropertyWithModifiers.
+func (a *ApiClient) GroupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any) error {
+	return a.GroupUnionListPropertyWithModifiers(ctx, groupKey, groupID, union, nil)
+}
+
+// GroupUnionListPropertyWithModifiers is GroupUnionListProperty with modifiers, the extra top-level keys of the message. A
+// hierarchical groups client needs a $company_id modifier, map[string]any{"$company_id": companyID},
+// else it returns ErrCompanyRequired, and a $company_id group whose id differs from that company
+// returns ErrInvalidIdentity.
+func (a *ApiClient) GroupUnionListPropertyWithModifiers(ctx context.Context, groupKey, groupID string, union map[string]any, modifiers map[string]any) error {
 	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
@@ -751,11 +781,17 @@ type groupDeletePayload struct {
 // GroupDelete calls the Groups Delete API
 // https://developer.mixpanel.com/reference/delete-group
 //
-// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
-// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
-// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
-// ErrInvalidIdentity.
-func (a *ApiClient) GroupDelete(ctx context.Context, groupKey, groupID string, modifiers ...map[string]any) error {
+// A hierarchical groups client needs a company on every group profile update, so on one this call
+// returns ErrCompanyRequired; use GroupDeleteWithModifiers.
+func (a *ApiClient) GroupDelete(ctx context.Context, groupKey, groupID string) error {
+	return a.GroupDeleteWithModifiers(ctx, groupKey, groupID, nil)
+}
+
+// GroupDeleteWithModifiers is GroupDelete with modifiers, the extra top-level keys of the message. A
+// hierarchical groups client needs a $company_id modifier, map[string]any{"$company_id": companyID},
+// else it returns ErrCompanyRequired, and a $company_id group whose id differs from that company
+// returns ErrInvalidIdentity.
+func (a *ApiClient) GroupDeleteWithModifiers(ctx context.Context, groupKey, groupID string, modifiers map[string]any) error {
 	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err

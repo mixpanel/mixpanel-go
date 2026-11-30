@@ -61,12 +61,12 @@ type Ingestion interface {
 	PeopleDeleteProfile(ctx context.Context, distinctID string, ignoreAlias bool) error
 
 	// Groups
-	GroupSet(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers ...map[string]any) error
-	GroupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers ...map[string]any) error
-	GroupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string, modifiers ...map[string]any) error
-	GroupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any, modifiers ...map[string]any) error
-	GroupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any, modifiers ...map[string]any) error
-	GroupDelete(ctx context.Context, groupKey, groupID string, modifiers ...map[string]any) error
+	GroupSet(ctx context.Context, groupKey, groupID string, set map[string]any) error
+	GroupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any) error
+	GroupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string) error
+	GroupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any) error
+	GroupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any) error
+	GroupDelete(ctx context.Context, groupKey, groupID string) error
 }
 
 var _ Ingestion = (*ApiClient)(nil)

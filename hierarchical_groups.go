@@ -524,9 +524,9 @@ func isBlank(id string) bool {
 var nonOperationModifiers = []string{"$token", "$distinct_id", "$group_key", "$group_id", propertyCompanyID, "$time",
 	"$ip", "$ignore_time", "$ignore_alias", "$mp_metadata", "$latitude", "$longitude"}
 
-// groupModifiers returns the modifiers given to a group profile update merged into one map, a later
-// map winning, or nil when there are none. Modifiers are extra top-level keys of the /groups
-// message. A client without hierarchical groups sends them as given.
+// groupModifiers returns a copy of the modifiers given to a group profile update, or nil when there
+// are none. Modifiers are extra top-level keys of the /groups message. A client without
+// hierarchical groups sends them as given.
 //
 // A hierarchical groups client requires a $company_id modifier, a string or an integer that is sent
 // as a string, and returns ErrCompanyRequired without one. It returns ErrInvalidIdentity for a
@@ -535,13 +535,11 @@ var nonOperationModifiers = []string{"$token", "$distinct_id", "$group_key", "$g
 // company's profile instead), and for a $token, $group_key or $group_id modifier that differs from
 // the call's. It returns ErrUnsupportedHierarchicalOperation for a $distinct_id or $ignore_alias
 // modifier, which /groups rejects, and for an operation /groups lacks.
-func (a *ApiClient) groupModifiers(groupKey, groupID string, modifiers []map[string]any) (map[string]any, error) {
+func (a *ApiClient) groupModifiers(groupKey, groupID string, modifiers map[string]any) (map[string]any, error) {
 	var merged map[string]any
-	for _, given := range modifiers {
-		for key, value := range given {
-			if merged == nil {
-				merged = make(map[string]any)
-			}
+	if len(modifiers) > 0 {
+		merged = make(map[string]any, len(modifiers))
+		for key, value := range modifiers {
 			merged[key] = value
 		}
 	}
@@ -575,7 +573,8 @@ func (a *ApiClient) groupModifiers(groupKey, groupID string, modifiers []map[str
 	company := merged[propertyCompanyID]
 	if company == nil || company == "" {
 		return nil, fmt.Errorf("%w: group profile updates for hierarchical groups projects require a company. "+
-			"Pass it as a $company_id modifier, map[string]any{\"$company_id\": companyID}. "+
+			"Pass it as a $company_id modifier, map[string]any{\"$company_id\": companyID}, to the "+
+			"WithModifiers form of the call, such as GroupSetWithModifiers. "+
 			"Nothing sent for group %s=%s", ErrCompanyRequired, groupKey, groupID)
 	}
 	switch company.(type) {

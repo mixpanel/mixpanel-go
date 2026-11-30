@@ -286,7 +286,7 @@ func TestScenarioAppendUserPropertyUnsupported(t *testing.T) {
 func TestScenarioSetCompanyProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupSet(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"plan": "enterprise"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupSetWithModifiers(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"plan": "enterprise"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupSetUrl, "$company_id", scenarioCompanyID, "$set")
 	require.Equal(t, map[string]any{"plan": "enterprise"}, message["$set"])
@@ -296,7 +296,7 @@ func TestScenarioSetCompanyProperties(t *testing.T) {
 	requests := captureRequests(t)
 	set := map[string]any{"plan": "enterprise", "seats": float64(100)}
 
-	require.NoError(t, hgClient().GroupSet(context.Background(), "$company_id", scenarioCompanyID, set, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupSetWithModifiers(context.Background(), "$company_id", scenarioCompanyID, set, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupSetUrl, "$company_id", scenarioCompanyID, "$set")
 	require.Equal(t, set, message["$set"])
@@ -305,7 +305,7 @@ func TestScenarioSetCompanyProperties(t *testing.T) {
 func TestScenarioSetOnceCompanyProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupSetOnce(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"founded": "2020"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupSetOnceWithModifiers(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"founded": "2020"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsSetOnceUrl, "$company_id", scenarioCompanyID, "$set_once")
 	require.Equal(t, map[string]any{"founded": "2020"}, message["$set_once"])
@@ -314,7 +314,7 @@ func TestScenarioSetOnceCompanyProperty(t *testing.T) {
 func TestScenarioUnionCompanyProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupUnionListProperty(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"regions": []any{"eu"}}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupUnionListPropertyWithModifiers(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"regions": []any{"eu"}}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsUnionListPropertyUrl, "$company_id", scenarioCompanyID, "$union")
 	require.Equal(t, map[string]any{"regions": []any{"eu"}}, message["$union"])
@@ -323,7 +323,7 @@ func TestScenarioUnionCompanyProperty(t *testing.T) {
 func TestScenarioRemoveCompanyProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupRemoveListProperty(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"regions": "eu"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupRemoveListPropertyWithModifiers(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"regions": "eu"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsRemoveFromListPropertyUrl, "$company_id", scenarioCompanyID, "$remove")
 	require.Equal(t, map[string]any{"regions": "eu"}, message["$remove"])
@@ -332,7 +332,7 @@ func TestScenarioRemoveCompanyProperty(t *testing.T) {
 func TestScenarioUnsetCompanyProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupDeleteProperty(context.Background(), "$company_id", scenarioCompanyID, []string{"plan"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupDeletePropertyWithModifiers(context.Background(), "$company_id", scenarioCompanyID, []string{"plan"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsDeletePropertyUrl, "$company_id", scenarioCompanyID, "$unset")
 	require.Equal(t, []any{"plan"}, message["$unset"])
@@ -361,7 +361,7 @@ func TestScenarioRemoveUsersCustomGroup(t *testing.T) {
 func TestScenarioSetCustomGroupProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupSet(context.Background(), "team_id", scenarioTeamID, map[string]any{"name": "Platform"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupSetWithModifiers(context.Background(), "team_id", scenarioTeamID, map[string]any{"name": "Platform"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupSetUrl, "team_id", scenarioTeamID, "$set")
 	require.Equal(t, map[string]any{"name": "Platform"}, message["$set"])
@@ -371,7 +371,7 @@ func TestScenarioSetCustomGroupProperties(t *testing.T) {
 	requests := captureRequests(t)
 	set := map[string]any{"name": "Platform", "size": float64(8)}
 
-	require.NoError(t, hgClient().GroupSet(context.Background(), "team_id", scenarioTeamID, set, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupSetWithModifiers(context.Background(), "team_id", scenarioTeamID, set, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupSetUrl, "team_id", scenarioTeamID, "$set")
 	require.Equal(t, set, message["$set"])
@@ -380,7 +380,7 @@ func TestScenarioSetCustomGroupProperties(t *testing.T) {
 func TestScenarioSetOnceCustomGroupProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupSetOnce(context.Background(), "team_id", scenarioTeamID, map[string]any{"created": "2024"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupSetOnceWithModifiers(context.Background(), "team_id", scenarioTeamID, map[string]any{"created": "2024"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsSetOnceUrl, "team_id", scenarioTeamID, "$set_once")
 	require.Equal(t, map[string]any{"created": "2024"}, message["$set_once"])
@@ -389,7 +389,7 @@ func TestScenarioSetOnceCustomGroupProperty(t *testing.T) {
 func TestScenarioUnionCustomGroupProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupUnionListProperty(context.Background(), "team_id", scenarioTeamID, map[string]any{"tools": []any{"go"}}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupUnionListPropertyWithModifiers(context.Background(), "team_id", scenarioTeamID, map[string]any{"tools": []any{"go"}}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsUnionListPropertyUrl, "team_id", scenarioTeamID, "$union")
 	require.Equal(t, map[string]any{"tools": []any{"go"}}, message["$union"])
@@ -398,7 +398,7 @@ func TestScenarioUnionCustomGroupProperty(t *testing.T) {
 func TestScenarioRemoveCustomGroupProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupRemoveListProperty(context.Background(), "team_id", scenarioTeamID, map[string]any{"tools": "go"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupRemoveListPropertyWithModifiers(context.Background(), "team_id", scenarioTeamID, map[string]any{"tools": "go"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsRemoveFromListPropertyUrl, "team_id", scenarioTeamID, "$remove")
 	require.Equal(t, map[string]any{"tools": "go"}, message["$remove"])
@@ -407,7 +407,7 @@ func TestScenarioRemoveCustomGroupProperty(t *testing.T) {
 func TestScenarioUnsetCustomGroupProperty(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupDeleteProperty(context.Background(), "team_id", scenarioTeamID, []string{"name"}, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupDeletePropertyWithModifiers(context.Background(), "team_id", scenarioTeamID, []string{"name"}, map[string]any{"$company_id": scenarioCompanyID}))
 
 	message := requireGroupProfileUpdate(t, *requests, groupsDeletePropertyUrl, "team_id", scenarioTeamID, "$unset")
 	require.Equal(t, []any{"name"}, message["$unset"])
@@ -416,7 +416,7 @@ func TestScenarioUnsetCustomGroupProperty(t *testing.T) {
 func TestScenarioDeleteCompany(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupDelete(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupDeleteWithModifiers(context.Background(), "$company_id", scenarioCompanyID, map[string]any{"$company_id": scenarioCompanyID}))
 
 	requireGroupProfileUpdate(t, *requests, groupsDeleteGroupUrl, "$company_id", scenarioCompanyID, "$delete")
 }
@@ -424,7 +424,7 @@ func TestScenarioDeleteCompany(t *testing.T) {
 func TestScenarioDeleteCustomGroup(t *testing.T) {
 	requests := captureRequests(t)
 
-	require.NoError(t, hgClient().GroupDelete(context.Background(), "team_id", scenarioTeamID, map[string]any{"$company_id": scenarioCompanyID}))
+	require.NoError(t, hgClient().GroupDeleteWithModifiers(context.Background(), "team_id", scenarioTeamID, map[string]any{"$company_id": scenarioCompanyID}))
 
 	requireGroupProfileUpdate(t, *requests, groupsDeleteGroupUrl, "team_id", scenarioTeamID, "$delete")
 }
