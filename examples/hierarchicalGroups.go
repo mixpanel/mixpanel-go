@@ -27,12 +27,12 @@ func HierarchicalGroups() error {
 		return err
 	}
 
-	// Group profile updates need the company, bound with ForCompany
-	acme, err := mp.ForCompany("acme")
-	if err != nil {
+	// Group profile updates name the company on each call. The company's own profile is the
+	// $company_id group for that company
+	if err := mp.GroupSet(ctx, "$company_id", "acme", map[string]any{"tier": "enterprise"}, map[string]any{"$company_id": "acme"}); err != nil {
 		return err
 	}
-	if err := acme.GroupSet(ctx, "$company_id", "acme", map[string]any{"tier": "enterprise"}); err != nil {
+	if err := mp.GroupSet(ctx, "department", "finance", map[string]any{"floor": 3}, map[string]any{"$company_id": "acme"}); err != nil {
 		return err
 	}
 

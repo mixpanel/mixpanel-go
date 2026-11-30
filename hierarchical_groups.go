@@ -1,10 +1,12 @@
 package mixpanel
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -35,7 +37,7 @@ var (
 	ErrUnsupportedHierarchicalOperation = errors.New("operation not supported for hierarchical groups")
 
 	// ErrCompanyRequired is returned on a hierarchical groups client for a group profile update
-	// whose company is unknown. Bind one with ForCompany.
+	// whose company is unknown. Pass one as a $company_id modifier.
 	ErrCompanyRequired = errors.New("company required for hierarchical groups")
 )
 
@@ -157,7 +159,7 @@ func setIfPresent(properties map[string]any, key, value string) {
 // ErrUnsupportedHierarchicalOperation. The other distinct id People methods send to /groups when
 // the distinct id has the form $company:{company}|$user:{user}, and return ErrInvalidIdentity for
 // any other distinct id. The ByIdentity people methods address a profile without needing a
-// distinct id. Group profile updates require a company: bind one with ForCompany, or they return
+// distinct id. Group profile updates require a company: pass one as a $company_id modifier, or they return
 // ErrCompanyRequired.
 //
 // Events are sent unchanged, except that Track and Import return ErrInvalidIdentity, and send
@@ -178,120 +180,6 @@ func HierarchicalGroups() Options {
 			mixpanel.buildRemoteFlags()
 		}
 	}
-}
-
-// ForCompany returns a copy of the client that adds a top-level $company_id to every group
-// profile update it sends. Hierarchical groups projects require $company_id on every /groups
-// write, including the company's own profile and user profiles. The Company methods update the
-// bound company's own profile:
-//
-//	acme, err := mp.ForCompany("acme")
-//	acme.CompanySet(ctx, companyProperties)
-//	acme.GroupSet(ctx, "department", "finance", departmentProperties)
-//
-// ForCompany is meant for writes that carry no identity: the company's own profile and custom
-// group profiles. Send events and user profiles with an Identity whose CompanyID names the
-// company. Track and Import on a bound client don't add the bound company.
-//
-// The copy shares the receiver's http client, credentials, endpoints and feature flag providers;
-// the receiver is unchanged. The ByIdentity people methods use the identity's own company, or the
-// bound company for an identity with a UserID but no CompanyID; on a bound client they return
-// ErrInvalidIdentity for a user from another company.
-//
-// It returns ErrInvalidIdentity for an empty company id or one made only of whitespace, and on a
-// hierarchical groups client for a company id containing |.
-func (a *ApiClient) ForCompany(companyID string) (*ApiClient, error) {
-	if companyID == "" {
-		return nil, fmt.Errorf("%w: ForCompany needs a non-empty company id", ErrInvalidIdentity)
-	}
-	if isBlank(companyID) {
-		return nil, fmt.Errorf("%w: ForCompany needs a company id that is not only whitespace, got %q. Nothing sent",
-			ErrInvalidIdentity, companyID)
-	}
-	if a.hierarchicalGroups {
-		if err := requireNoPipe("company", companyID, "ForCompany"); err != nil {
-			return nil, err
-		}
-	}
-	bound := *a
-	bound.companyID = companyID
-	return &bound, nil
-}
-
-// CompanySet sets properties on the profile of the company bound with ForCompany. It sends the
-// same request as GroupSet(ctx, "$company_id", companyID, set) on that client.
-//
-// On a client with no bound company it returns ErrCompanyRequired.
-func (a *ApiClient) CompanySet(ctx context.Context, set map[string]any) error {
-	companyID, err := a.boundCompanyID("CompanySet")
-	if err != nil {
-		return err
-	}
-	return a.GroupSet(ctx, propertyCompanyID, companyID, set)
-}
-
-// CompanySetOnce sets properties on the profile of the company bound with ForCompany only if they
-// are not already set. It sends the same request as GroupSetOnce(ctx, "$company_id", companyID, set)
-// on that client.
-//
-// On a client with no bound company it returns ErrCompanyRequired.
-func (a *ApiClient) CompanySetOnce(ctx context.Context, set map[string]any) error {
-	companyID, err := a.boundCompanyID("CompanySetOnce")
-	if err != nil {
-		return err
-	}
-	return a.GroupSetOnce(ctx, propertyCompanyID, companyID, set)
-}
-
-// CompanyDeleteProperty removes properties from the profile of the company bound with ForCompany.
-// It sends the same request as GroupDeleteProperty(ctx, "$company_id", companyID, unset) on that
-// client.
-//
-// On a client with no bound company it returns ErrCompanyRequired.
-func (a *ApiClient) CompanyDeleteProperty(ctx context.Context, unset []string) error {
-	companyID, err := a.boundCompanyID("CompanyDeleteProperty")
-	if err != nil {
-		return err
-	}
-	return a.GroupDeleteProperty(ctx, propertyCompanyID, companyID, unset)
-}
-
-// CompanyRemoveListProperty removes values from list properties on the profile of the company
-// bound with ForCompany. It sends the same request as
-// GroupRemoveListProperty(ctx, "$company_id", companyID, remove) on that client.
-//
-// On a client with no bound company it returns ErrCompanyRequired.
-func (a *ApiClient) CompanyRemoveListProperty(ctx context.Context, remove map[string]any) error {
-	companyID, err := a.boundCompanyID("CompanyRemoveListProperty")
-	if err != nil {
-		return err
-	}
-	return a.GroupRemoveListProperty(ctx, propertyCompanyID, companyID, remove)
-}
-
-// CompanyUnionListProperty merges values into list properties on the profile of the company bound
-// with ForCompany, ignoring values already present. It sends the same request as
-// GroupUnionListProperty(ctx, "$company_id", companyID, union) on that client.
-//
-// On a client with no bound company it returns ErrCompanyRequired.
-func (a *ApiClient) CompanyUnionListProperty(ctx context.Context, union map[string]any) error {
-	companyID, err := a.boundCompanyID("CompanyUnionListProperty")
-	if err != nil {
-		return err
-	}
-	return a.GroupUnionListProperty(ctx, propertyCompanyID, companyID, union)
-}
-
-// CompanyDelete deletes the profile of the company bound with ForCompany. It sends the same
-// request as GroupDelete(ctx, "$company_id", companyID) on that client.
-//
-// On a client with no bound company it returns ErrCompanyRequired.
-func (a *ApiClient) CompanyDelete(ctx context.Context) error {
-	companyID, err := a.boundCompanyID("CompanyDelete")
-	if err != nil {
-		return err
-	}
-	return a.GroupDelete(ctx, propertyCompanyID, companyID)
 }
 
 // NewIdentityEvent creates a new mixpanel event for the given identity, for Track or Import.
@@ -329,10 +217,8 @@ func (a *ApiClient) NewIdentityEvent(name string, identity MixpanelIdentity, pro
 // An identity with a DistinctID is the same as PeopleSet for that distinct id, so on a hierarchical
 // groups client the DistinctID must have the form $company:{company}|$user:{user}. On a
 // hierarchical groups client an identity with a UserID and CompanyID updates the $user_id group
-// profile within that company through /groups. An identity with a UserID but no CompanyID uses the
-// company the client is bound to with ForCompany; on a client without one it returns
-// ErrCompanyRequired. On a bound client an identity whose CompanyID differs from the bound company
-// returns ErrInvalidIdentity. Any other identity cannot name a profile and returns
+// profile within that company through /groups. An identity with a UserID but no CompanyID returns
+// ErrCompanyRequired. Any other identity cannot name a profile and returns
 // ErrInvalidIdentity. On a hierarchical groups client an identity whose DistinctID names a company
 // or user other than its own CompanyID or UserID returns ErrInvalidIdentity, rather than updating
 // the profile the DistinctID names.
@@ -347,7 +233,7 @@ func (a *ApiClient) PeopleSetByIdentity(ctx context.Context, identity MixpanelId
 	if identity.DistinctID != "" {
 		return a.PeopleSet(ctx, []*PeopleProperties{NewPeopleProperties(identity.DistinctID, set)})
 	}
-	return a.groupSet(ctx, userIDGroupKey, userID, set, companyID)
+	return a.groupSet(ctx, userIDGroupKey, userID, set, companyID, nil)
 }
 
 // PeopleSetOnceByIdentity sets properties on the user profile for the given identity only if they
@@ -360,7 +246,7 @@ func (a *ApiClient) PeopleSetOnceByIdentity(ctx context.Context, identity Mixpan
 	if identity.DistinctID != "" {
 		return a.PeopleSetOnce(ctx, []*PeopleProperties{NewPeopleProperties(identity.DistinctID, setOnce)})
 	}
-	return a.groupSetOnce(ctx, userIDGroupKey, userID, setOnce, companyID)
+	return a.groupSetOnce(ctx, userIDGroupKey, userID, setOnce, companyID, nil)
 }
 
 // PeopleUnionPropertyByIdentity merges values into list properties on the user profile for the
@@ -374,7 +260,7 @@ func (a *ApiClient) PeopleUnionPropertyByIdentity(ctx context.Context, identity 
 	if identity.DistinctID != "" {
 		return a.PeopleUnionProperty(ctx, identity.DistinctID, union)
 	}
-	return a.groupUnionListProperty(ctx, userIDGroupKey, userID, union, companyID)
+	return a.groupUnionListProperty(ctx, userIDGroupKey, userID, union, companyID, nil)
 }
 
 // PeopleRemoveListPropertyByIdentity removes values from list properties on the user profile for
@@ -387,7 +273,7 @@ func (a *ApiClient) PeopleRemoveListPropertyByIdentity(ctx context.Context, iden
 	if identity.DistinctID != "" {
 		return a.PeopleRemoveListProperty(ctx, identity.DistinctID, remove)
 	}
-	return a.groupRemoveListProperty(ctx, userIDGroupKey, userID, remove, companyID)
+	return a.groupRemoveListProperty(ctx, userIDGroupKey, userID, remove, companyID, nil)
 }
 
 // PeopleDeletePropertyByIdentity removes properties from the user profile for the given identity.
@@ -400,7 +286,7 @@ func (a *ApiClient) PeopleDeletePropertyByIdentity(ctx context.Context, identity
 	if identity.DistinctID != "" {
 		return a.PeopleDeleteProperty(ctx, identity.DistinctID, unset)
 	}
-	return a.groupDeleteProperty(ctx, userIDGroupKey, userID, unset, companyID)
+	return a.groupDeleteProperty(ctx, userIDGroupKey, userID, unset, companyID, nil)
 }
 
 // PeopleDeleteProfileByIdentity deletes the user profile for the given identity. An identity with
@@ -414,7 +300,7 @@ func (a *ApiClient) PeopleDeleteProfileByIdentity(ctx context.Context, identity 
 	if identity.DistinctID != "" {
 		return a.PeopleDeleteProfile(ctx, identity.DistinctID, false)
 	}
-	return a.groupDelete(ctx, userIDGroupKey, userID, companyID)
+	return a.groupDelete(ctx, userIDGroupKey, userID, companyID, nil)
 }
 
 // requireIdentityMatchesProject checks the identity against the client's mode. Hierarchical groups
@@ -514,33 +400,15 @@ func (a *ApiClient) resolveProfile(identity MixpanelIdentity) (userID, companyID
 	}
 	if identity.UserID == "" {
 		return "", "", fmt.Errorf("%w: user profile updates require a UserID, and %s has none. "+
-			"Use CompanySet(ctx, properties) on ForCompany(companyID) to update the company's profile",
+			"Use GroupSet(ctx, \"$company_id\", companyID, properties, map[string]any{\"$company_id\": companyID}) to update the company's profile",
 			ErrInvalidIdentity, identity)
 	}
 	if identity.CompanyID == "" {
-		// Events accept a user without a company, but a user profile is a group profile within one:
-		// the company the client is bound to, if any.
-		if a.companyID == "" {
-			return "", "", fmt.Errorf("%w: user profile updates on a hierarchical groups project need the identity's "+
-				"CompanyID or a client bound with ForCompany, and %s has none", ErrCompanyRequired, identity)
-		}
-		return identity.UserID, a.companyID, nil
-	}
-	if err := a.requireBoundCompany(identity.CompanyID, identity.String()); err != nil {
-		return "", "", err
+		// Events accept a user without a company, but a user profile is a group profile within one.
+		return "", "", fmt.Errorf("%w: user profile updates on a hierarchical groups project need the identity's "+
+			"CompanyID, and %s has none", ErrCompanyRequired, identity)
 	}
 	return identity.UserID, identity.CompanyID, nil
-}
-
-// requireBoundCompany refuses a user from another company on a client bound with ForCompany,
-// rather than silently updating that company's profile.
-func (a *ApiClient) requireBoundCompany(companyID, described string) error {
-	if a.companyID == "" || companyID == a.companyID {
-		return nil
-	}
-	return fmt.Errorf("%w: this client is bound to company %q, but %s belongs to company %q. Update the user "+
-		"through a client for that company, or one without ForCompany. Nothing sent",
-		ErrInvalidIdentity, a.companyID, described, companyID)
 }
 
 // parseCombinedDistinctID splits a distinct id of the form $company:{company}|$user:{user} into its
@@ -564,9 +432,6 @@ func (a *ApiClient) hierarchicalProfile(distinctID string) (userID, companyID st
 			ErrInvalidIdentity, distinctID)
 	}
 	if err := requireNonBlankCombined(distinctID, userID, companyID); err != nil {
-		return "", "", err
-	}
-	if err := a.requireBoundCompany(companyID, strconv.Quote(distinctID)); err != nil {
 		return "", "", err
 	}
 	return userID, companyID, nil
@@ -654,32 +519,129 @@ func isBlank(id string) bool {
 	return id != "" && strings.TrimSpace(id) == ""
 }
 
-// groupCompanyID returns the company to send with a group profile update, or ErrCompanyRequired
-// on a hierarchical groups client with no company bound. On a hierarchical groups client a
-// $company_id group whose id differs from the bound company returns ErrInvalidIdentity: Mixpanel
-// applies such an update to the top-level $company_id, so it would change the bound company's
-// profile instead.
-func (a *ApiClient) groupCompanyID(groupKey, groupID string) (string, error) {
-	if a.hierarchicalGroups && a.companyID == "" {
-		return "", fmt.Errorf("%w: group profile updates for hierarchical groups projects require a company. "+
-			"Use ForCompany(companyID) to send them. Nothing sent for group %s=%s", ErrCompanyRequired, groupKey, groupID)
+// nonOperationModifiers are the $-prefixed top-level keys of a /groups message that are not
+// operations.
+var nonOperationModifiers = []string{"$token", "$distinct_id", "$group_key", "$group_id", propertyCompanyID, "$time",
+	"$ip", "$ignore_time", "$ignore_alias", "$mp_metadata", "$latitude", "$longitude"}
+
+// groupModifiers returns the modifiers given to a group profile update merged into one map, a later
+// map winning, or nil when there are none. Modifiers are extra top-level keys of the /groups
+// message. A client without hierarchical groups sends them as given.
+//
+// A hierarchical groups client requires a $company_id modifier, a string or an integer that is sent
+// as a string, and returns ErrCompanyRequired without one. It returns ErrInvalidIdentity for a
+// $company_id that is only whitespace or contains |, for a $company_id group whose id differs from
+// it (Mixpanel applies such an update to the top-level $company_id, so it would change that
+// company's profile instead), and for a $token, $group_key or $group_id modifier that differs from
+// the call's. It returns ErrUnsupportedHierarchicalOperation for a $distinct_id or $ignore_alias
+// modifier, which /groups rejects, and for an operation /groups lacks.
+func (a *ApiClient) groupModifiers(groupKey, groupID string, modifiers []map[string]any) (map[string]any, error) {
+	var merged map[string]any
+	for _, given := range modifiers {
+		for key, value := range given {
+			if merged == nil {
+				merged = make(map[string]any)
+			}
+			merged[key] = value
+		}
 	}
-	if a.hierarchicalGroups && groupKey == propertyCompanyID && groupID != a.companyID {
-		return "", fmt.Errorf("%w: group $company_id=%s does not match company %s. A company profile is updated "+
-			"through ForCompany(%q).CompanySet and the other Company methods. Nothing sent",
-			ErrInvalidIdentity, groupID, a.companyID, groupID)
+	if !a.hierarchicalGroups {
+		return merged, nil
 	}
-	return a.companyID, nil
+
+	keys := make([]string, 0, len(merged))
+	for key := range merged {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if key == "$distinct_id" || key == "$ignore_alias" {
+			return nil, fmt.Errorf("%w: a %s modifier is not supported on hierarchical groups profile updates, "+
+				"which /groups rejects. Nothing sent", ErrUnsupportedHierarchicalOperation, key)
+		}
+		if strings.HasPrefix(key, "$") && !containsString(groupOperations, key) && !containsString(nonOperationModifiers, key) {
+			return nil, fmt.Errorf("%w: %s is not supported for group profiles on hierarchical groups projects. "+
+				"Supported operations are [%s]. Nothing sent",
+				ErrUnsupportedHierarchicalOperation, key, strings.Join(groupOperations, ", "))
+		}
+	}
+	for _, expected := range []struct{ key, value string }{{"$token", a.token}, {"$group_key", groupKey}, {"$group_id", groupID}} {
+		if value, ok := merged[expected.key]; ok && value != any(expected.value) {
+			return nil, fmt.Errorf("%w: %s modifier %v does not match the call's %s %s, and would send the update "+
+				"to a different profile. Nothing sent", ErrInvalidIdentity, expected.key, value, expected.key, expected.value)
+		}
+	}
+
+	company := merged[propertyCompanyID]
+	if company == nil || company == "" {
+		return nil, fmt.Errorf("%w: group profile updates for hierarchical groups projects require a company. "+
+			"Pass it as a $company_id modifier, map[string]any{\"$company_id\": companyID}. "+
+			"Nothing sent for group %s=%s", ErrCompanyRequired, groupKey, groupID)
+	}
+	switch company.(type) {
+	case string, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
+	default:
+		return nil, fmt.Errorf("%w: the $company_id modifier must be a string or an integer, not %T %v. Nothing sent",
+			ErrInvalidIdentity, company, company)
+	}
+	companyID := idString(company)
+	if isBlank(companyID) {
+		return nil, fmt.Errorf("%w: the $company_id modifier %q is only whitespace. Nothing sent",
+			ErrInvalidIdentity, companyID)
+	}
+	if err := requireNoPipe("company", companyID, "the $company_id modifier"); err != nil {
+		return nil, err
+	}
+	if groupKey == propertyCompanyID && groupID != companyID {
+		return nil, fmt.Errorf("%w: group $company_id=%s does not match company %s. A company profile is updated "+
+			"by naming the company as the group id and as the $company_id modifier. Nothing sent",
+			ErrInvalidIdentity, groupID, companyID)
+	}
+	// Mixpanel reads $company_id only as a string.
+	merged[propertyCompanyID] = companyID
+	return merged, nil
 }
 
-// boundCompanyID returns the company bound with ForCompany, or ErrCompanyRequired when there is
-// none, whether or not the client uses hierarchical groups.
-func (a *ApiClient) boundCompanyID(method string) (string, error) {
-	if a.companyID == "" {
-		return "", fmt.Errorf("%w: %s updates the profile of the company bound with ForCompany, and this client "+
-			"has none. Use ForCompany(companyID).%s. Nothing sent", ErrCompanyRequired, method, method)
+func containsString(values []string, value string) bool {
+	for _, v := range values {
+		if v == value {
+			return true
+		}
 	}
-	return a.companyID, nil
+	return false
+}
+
+// withModifiers returns a one-message /groups payload with the modifiers set as its top-level keys,
+// or the payload itself when there are none.
+func withModifiers(payload any, modifiers map[string]any) (any, error) {
+	if len(modifiers) == 0 {
+		return payload, nil
+	}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request body: %w", err)
+	}
+	var messages []map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	if err := decoder.Decode(&messages); err != nil {
+		return nil, fmt.Errorf("failed to create request body: %w", err)
+	}
+	for _, message := range messages {
+		for key, value := range modifiers {
+			message[key] = value
+		}
+	}
+	return messages, nil
+}
+
+// doGroupRequest sends a one-message /groups payload with the modifiers as its top-level keys.
+func (a *ApiClient) doGroupRequest(ctx context.Context, payload any, modifiers map[string]any, u string) error {
+	body, err := withModifiers(payload, modifiers)
+	if err != nil {
+		return err
+	}
+	return a.doPeopleRequest(ctx, body, u)
 }
 
 // refuseHierarchicalOperation refuses, on a hierarchical groups client, a people operation that

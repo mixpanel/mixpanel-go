@@ -426,7 +426,7 @@ func (a *ApiClient) PeopleUnionProperty(ctx context.Context, distinctID string, 
 		if err != nil {
 			return err
 		}
-		return a.groupUnionListProperty(ctx, userIDGroupKey, userID, union, companyID)
+		return a.groupUnionListProperty(ctx, userIDGroupKey, userID, union, companyID, nil)
 	}
 	payload := []peopleUnionPayload{
 		{
@@ -480,7 +480,7 @@ func (a *ApiClient) PeopleRemoveListProperty(ctx context.Context, distinctID str
 		if err != nil {
 			return err
 		}
-		return a.groupRemoveListProperty(ctx, userIDGroupKey, userID, remove, companyID)
+		return a.groupRemoveListProperty(ctx, userIDGroupKey, userID, remove, companyID, nil)
 	}
 	payload := []peopleListRemovePayload{
 		{
@@ -510,7 +510,7 @@ func (a *ApiClient) PeopleDeleteProperty(ctx context.Context, distinctID string,
 		if err != nil {
 			return err
 		}
-		return a.groupDeleteProperty(ctx, userIDGroupKey, userID, unset, companyID)
+		return a.groupDeleteProperty(ctx, userIDGroupKey, userID, unset, companyID, nil)
 	}
 	payload := []peopleDeletePropertyPayload{
 		{
@@ -547,7 +547,7 @@ func (a *ApiClient) PeopleDeleteProfile(ctx context.Context, distinctID string, 
 		if err != nil {
 			return err
 		}
-		return a.groupDelete(ctx, userIDGroupKey, userID, companyID)
+		return a.groupDelete(ctx, userIDGroupKey, userID, companyID, nil)
 	}
 	payload := []peopleDeleteProfilePayload{
 		{
@@ -571,17 +571,19 @@ type groupSetPropertyPayload struct {
 // GroupUpdateProperty calls the Group Update Property API
 // https://developer.mixpanel.com/reference/group-set-property
 //
-// On a hierarchical groups client this needs a company bound with ForCompany, else it returns ErrCompanyRequired.
-// A $company_id group whose id differs from the bound company returns ErrInvalidIdentity.
-func (a *ApiClient) GroupSet(ctx context.Context, groupKey, groupID string, set map[string]any) error {
-	companyID, err := a.groupCompanyID(groupKey, groupID)
+// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
+// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
+// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
+// ErrInvalidIdentity.
+func (a *ApiClient) GroupSet(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers ...map[string]any) error {
+	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
 	}
-	return a.groupSet(ctx, groupKey, groupID, set, companyID)
+	return a.groupSet(ctx, groupKey, groupID, set, "", merged)
 }
 
-func (a *ApiClient) groupSet(ctx context.Context, groupKey, groupID string, set map[string]any, companyID string) error {
+func (a *ApiClient) groupSet(ctx context.Context, groupKey, groupID string, set map[string]any, companyID string, modifiers map[string]any) error {
 	payload := []groupSetPropertyPayload{
 		{
 			Token:     a.token,
@@ -591,7 +593,7 @@ func (a *ApiClient) groupSet(ctx context.Context, groupKey, groupID string, set 
 			CompanyID: companyID,
 		},
 	}
-	return a.doPeopleRequest(ctx, payload, groupSetUrl)
+	return a.doGroupRequest(ctx, payload, modifiers, groupSetUrl)
 }
 
 type groupSetOncePropertyPayload struct {
@@ -605,17 +607,19 @@ type groupSetOncePropertyPayload struct {
 // GroupSetOnce calls the Group Set Property Once API
 // https://developer.mixpanel.com/reference/group-set-property-once
 //
-// On a hierarchical groups client this needs a company bound with ForCompany, else it returns ErrCompanyRequired.
-// A $company_id group whose id differs from the bound company returns ErrInvalidIdentity.
-func (a *ApiClient) GroupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any) error {
-	companyID, err := a.groupCompanyID(groupKey, groupID)
+// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
+// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
+// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
+// ErrInvalidIdentity.
+func (a *ApiClient) GroupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any, modifiers ...map[string]any) error {
+	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
 	}
-	return a.groupSetOnce(ctx, groupKey, groupID, set, companyID)
+	return a.groupSetOnce(ctx, groupKey, groupID, set, "", merged)
 }
 
-func (a *ApiClient) groupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any, companyID string) error {
+func (a *ApiClient) groupSetOnce(ctx context.Context, groupKey, groupID string, set map[string]any, companyID string, modifiers map[string]any) error {
 	payload := []groupSetOncePropertyPayload{
 		{
 			Token:     a.token,
@@ -625,7 +629,7 @@ func (a *ApiClient) groupSetOnce(ctx context.Context, groupKey, groupID string, 
 			CompanyID: companyID,
 		},
 	}
-	return a.doPeopleRequest(ctx, payload, groupsSetOnceUrl)
+	return a.doGroupRequest(ctx, payload, modifiers, groupsSetOnceUrl)
 }
 
 type groupDeletePropertyPayload struct {
@@ -639,17 +643,19 @@ type groupDeletePropertyPayload struct {
 // GroupDeleteProperty calls the group delete property API
 // https://developer.mixpanel.com/reference/group-delete-property
 //
-// On a hierarchical groups client this needs a company bound with ForCompany, else it returns ErrCompanyRequired.
-// A $company_id group whose id differs from the bound company returns ErrInvalidIdentity.
-func (a *ApiClient) GroupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string) error {
-	companyID, err := a.groupCompanyID(groupKey, groupID)
+// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
+// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
+// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
+// ErrInvalidIdentity.
+func (a *ApiClient) GroupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string, modifiers ...map[string]any) error {
+	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
 	}
-	return a.groupDeleteProperty(ctx, groupKey, groupID, unset, companyID)
+	return a.groupDeleteProperty(ctx, groupKey, groupID, unset, "", merged)
 }
 
-func (a *ApiClient) groupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string, companyID string) error {
+func (a *ApiClient) groupDeleteProperty(ctx context.Context, groupKey, groupID string, unset []string, companyID string, modifiers map[string]any) error {
 	payload := []groupDeletePropertyPayload{
 		{
 			Token:     a.token,
@@ -659,7 +665,7 @@ func (a *ApiClient) groupDeleteProperty(ctx context.Context, groupKey, groupID s
 			CompanyID: companyID,
 		},
 	}
-	return a.doPeopleRequest(ctx, payload, groupsDeletePropertyUrl)
+	return a.doGroupRequest(ctx, payload, modifiers, groupsDeletePropertyUrl)
 }
 
 type groupRemoveListPropertyPayload struct {
@@ -673,17 +679,19 @@ type groupRemoveListPropertyPayload struct {
 // GroupRemoveListProperty calls the Groups Remove from List Property API
 // https://developer.mixpanel.com/reference/group-remove-from-list-property
 //
-// On a hierarchical groups client this needs a company bound with ForCompany, else it returns ErrCompanyRequired.
-// A $company_id group whose id differs from the bound company returns ErrInvalidIdentity.
-func (a *ApiClient) GroupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any) error {
-	companyID, err := a.groupCompanyID(groupKey, groupID)
+// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
+// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
+// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
+// ErrInvalidIdentity.
+func (a *ApiClient) GroupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any, modifiers ...map[string]any) error {
+	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
 	}
-	return a.groupRemoveListProperty(ctx, groupKey, groupID, remove, companyID)
+	return a.groupRemoveListProperty(ctx, groupKey, groupID, remove, "", merged)
 }
 
-func (a *ApiClient) groupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any, companyID string) error {
+func (a *ApiClient) groupRemoveListProperty(ctx context.Context, groupKey, groupID string, remove map[string]any, companyID string, modifiers map[string]any) error {
 	payload := []groupRemoveListPropertyPayload{
 		{
 			Token:     a.token,
@@ -693,7 +701,7 @@ func (a *ApiClient) groupRemoveListProperty(ctx context.Context, groupKey, group
 			CompanyID: companyID,
 		},
 	}
-	return a.doPeopleRequest(ctx, payload, groupsRemoveFromListPropertyUrl)
+	return a.doGroupRequest(ctx, payload, modifiers, groupsRemoveFromListPropertyUrl)
 }
 
 type groupUnionListPropertyPayload struct {
@@ -707,17 +715,19 @@ type groupUnionListPropertyPayload struct {
 // GroupUnionListProperty calls the Groups Remove from Union Property API
 // https://developer.mixpanel.com/reference/group-union
 //
-// On a hierarchical groups client this needs a company bound with ForCompany, else it returns ErrCompanyRequired.
-// A $company_id group whose id differs from the bound company returns ErrInvalidIdentity.
-func (a *ApiClient) GroupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any) error {
-	companyID, err := a.groupCompanyID(groupKey, groupID)
+// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
+// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
+// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
+// ErrInvalidIdentity.
+func (a *ApiClient) GroupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any, modifiers ...map[string]any) error {
+	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
 	}
-	return a.groupUnionListProperty(ctx, groupKey, groupID, union, companyID)
+	return a.groupUnionListProperty(ctx, groupKey, groupID, union, "", merged)
 }
 
-func (a *ApiClient) groupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any, companyID string) error {
+func (a *ApiClient) groupUnionListProperty(ctx context.Context, groupKey, groupID string, union map[string]any, companyID string, modifiers map[string]any) error {
 	payload := []groupUnionListPropertyPayload{
 		{
 			Token:     a.token,
@@ -727,7 +737,7 @@ func (a *ApiClient) groupUnionListProperty(ctx context.Context, groupKey, groupI
 			CompanyID: companyID,
 		},
 	}
-	return a.doPeopleRequest(ctx, payload, groupsUnionListPropertyUrl)
+	return a.doGroupRequest(ctx, payload, modifiers, groupsUnionListPropertyUrl)
 }
 
 type groupDeletePayload struct {
@@ -741,17 +751,19 @@ type groupDeletePayload struct {
 // GroupDelete calls the Groups Delete API
 // https://developer.mixpanel.com/reference/delete-group
 //
-// On a hierarchical groups client this needs a company bound with ForCompany, else it returns ErrCompanyRequired.
-// A $company_id group whose id differs from the bound company returns ErrInvalidIdentity.
-func (a *ApiClient) GroupDelete(ctx context.Context, groupKey, groupID string) error {
-	companyID, err := a.groupCompanyID(groupKey, groupID)
+// Modifiers are extra top-level keys of the message. On a hierarchical groups client the call needs
+// a $company_id modifier, map[string]any{"$company_id": companyID}, else it returns
+// ErrCompanyRequired, and a $company_id group whose id differs from that company returns
+// ErrInvalidIdentity.
+func (a *ApiClient) GroupDelete(ctx context.Context, groupKey, groupID string, modifiers ...map[string]any) error {
+	merged, err := a.groupModifiers(groupKey, groupID, modifiers)
 	if err != nil {
 		return err
 	}
-	return a.groupDelete(ctx, groupKey, groupID, companyID)
+	return a.groupDelete(ctx, groupKey, groupID, "", merged)
 }
 
-func (a *ApiClient) groupDelete(ctx context.Context, groupKey, groupID string, companyID string) error {
+func (a *ApiClient) groupDelete(ctx context.Context, groupKey, groupID string, companyID string, modifiers map[string]any) error {
 	payload := []groupDeletePayload{
 		{
 			Token:     a.token,
@@ -762,5 +774,5 @@ func (a *ApiClient) groupDelete(ctx context.Context, groupKey, groupID string, c
 		},
 	}
 
-	return a.doPeopleRequest(ctx, payload, groupsDeleteGroupUrl)
+	return a.doGroupRequest(ctx, payload, modifiers, groupsDeleteGroupUrl)
 }
