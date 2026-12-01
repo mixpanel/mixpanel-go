@@ -1,5 +1,12 @@
 # Changelog
 
+## [v2.4.0](https://github.com/mixpanel/mixpanel-go/tree/v2.4.0) (2026-12-01)
+
+### Features
+- hierarchical groups support ([#107](https://github.com/mixpanel/mixpanel-go/pull/107))
+
+[Full Changelog](https://github.com/mixpanel/mixpanel-go/compare/v2.3.0...v2.4.0)
+
 ## [v2.3.0](https://github.com/mixpanel/mixpanel-go/tree/v2.3.0) (2026-11-23)
 
 ### Features
