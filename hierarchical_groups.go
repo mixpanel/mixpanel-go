@@ -400,7 +400,7 @@ func (a *ApiClient) resolveProfile(identity MixpanelIdentity) (userID, companyID
 	}
 	if identity.UserID == "" {
 		return "", "", fmt.Errorf("%w: user profile updates require a UserID, and %s has none. "+
-			"Use GroupSet(ctx, \"$company_id\", companyID, properties, map[string]any{\"$company_id\": companyID}) to update the company's profile",
+			"Use GroupSetWithModifiers(ctx, \"$company_id\", companyID, properties, map[string]any{\"$company_id\": companyID}) to update the company's profile",
 			ErrInvalidIdentity, identity)
 	}
 	if identity.CompanyID == "" {
