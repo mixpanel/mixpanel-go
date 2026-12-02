@@ -57,6 +57,10 @@ jobs:
           {
             echo "tag=${TAG_PREFIX}${VERSION}"
             echo "go_mod=$(echo "$MODULE_CONFIG" | jq -r '.go_mod')"
+            # Newline-separated list of Go source files holding the `version = "vX.Y.Z"` constant (version.go for analytics).
+            echo "version_files<<EOF"
+            echo "$MODULE_CONFIG" | jq -r '.version_files[]?'
+            echo "EOF"
             echo "changelog=$(echo "$MODULE_CONFIG" | jq -r '.changelog')"
             echo "readme=$(echo "$MODULE_CONFIG" | jq -r '.readme')"
             echo "package_name=$(echo "$MODULE_CONFIG" | jq -r '.package_name')"
@@ -95,9 +99,31 @@ jobs:
           BRANCH: ${{ steps.config.outputs.branch }}
         run: git checkout -b "$BRANCH"
 
-      # Note: Go has no version field in go.mod — versions live exclusively in
-      # git tags. We intentionally skip a "bump version" step here. The release
+      # Note: Go has no version field in go.mod — the module version lives in
+      # git tags. The SDK still reports a version as $lib_version, so bump the
+      # `version` constant in each of the module's version_files. The release
       # tag is pushed manually after this PR is merged (see PR body / runbook).
+      - name: Bump version constant
+        env:
+          VERSION: ${{ inputs.version }}
+          VERSION_FILES: ${{ steps.config.outputs.version_files }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r vf; do
+            [ -z "$vf" ] && continue
+            if [ ! -f "$vf" ]; then
+              echo "::error::version_files entry not found: $vf"
+              exit 1
+            fi
+            if ! grep -E '^const version[[:space:]]*=[[:space:]]*"v[^"]+"' "$vf" >/dev/null; then
+              echo "::error::No version constant found in $vf"
+              exit 1
+            fi
+            OLD=$(grep -E '^const version[[:space:]]*=[[:space:]]*"v[^"]+"' "$vf" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "Bumping ${vf}: ${OLD} -> v${VERSION}"
+            sed -i.bak -E "s|^const version[[:space:]]*=[[:space:]]*\"v[^\"]+\"|const version = \"v${VERSION}\"|" "$vf"
+            rm -f "${vf}.bak"
+          done <<< "$VERSION_FILES"
 
       - name: Update README version header
         env:
@@ -139,12 +165,17 @@ jobs:
           MODULE: ${{ inputs.module }}
           VERSION: ${{ inputs.version }}
           BRANCH: ${{ steps.config.outputs.branch }}
+          VERSION_FILES: ${{ steps.config.outputs.version_files }}
           CHANGELOG_FILE: ${{ steps.config.outputs.changelog }}
           README: ${{ steps.config.outputs.readme }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "$CHANGELOG_FILE" "$README"
+          while IFS= read -r FILE; do
+            [ -z "$FILE" ] && continue
+            git add "$FILE"
+          done <<< "$VERSION_FILES"
           git commit -m "release: prepare ${MODULE} ${VERSION}"
           git push origin "$BRANCH"
 
@@ -168,9 +199,7 @@ jobs:
           ### Changes
           - Updates \`${CHANGELOG_FILE}\` with a new section since the last \`${TAG%${VERSION}}*\` tag
           - Updates \`${README}\` version header
-
-          Note: Go has no version field in \`go.mod\` — the release version lives
-          exclusively in the git tag, so there is no source-file version bump.
+          - Bumps the \`version\` constant (sent as \`\$lib_version\`) in the module's \`version_files\`, if any
 
           ### After merging
           1. Push tag \`${TAG}\` from the merge commit on \`main\` to trigger the publish workflow:
