@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	version = "v2.0.0"
+	version = "v2.3.0"
 
 	usEndpoint     = "https://api.mixpanel.com"
 	usDataEndpoint = "https://data.mixpanel.com"

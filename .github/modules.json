@@ -2,7 +2,7 @@
   "analytics": {
     "tag_prefix": "v",
     "go_mod": "go.mod",
-    "version_files": [],
+    "version_files": ["mixpanel.go"],
     "changelog": "CHANGELOG.md",
     "readme": "README.md",
     "package_name": "github.com/mixpanel/mixpanel-go/v2"
