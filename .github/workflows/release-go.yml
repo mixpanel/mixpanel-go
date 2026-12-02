@@ -72,6 +72,9 @@ jobs:
             echo "tag_prefix=$TAG_PREFIX"
             echo "go_mod=$GO_MOD"
             echo "module_dir=$MODULE_DIR"
+            echo "version_files<<EOF"
+            echo "$MODULE_CONFIG" | jq -r '.version_files[]?'
+            echo "EOF"
             echo "changelog=$(echo "$MODULE_CONFIG" | jq -r '.changelog')"
             echo "package_name=$(echo "$MODULE_CONFIG" | jq -r '.package_name')"
           } >> "$GITHUB_OUTPUT"
@@ -89,6 +92,46 @@ jobs:
             echo "Tags must be pushed from a commit on the main branch."
             exit 1
           fi
+
+      - name: Validate version constant matches tag
+        # The SDK sends the `version` constant as $lib_version. Prepare Release
+        # bumps it in the module's version_files; this catches a tag pushed
+        # from a commit where that bump is missing (e.g. tagged before the
+        # release PR merged), which would ship a stale $lib_version.
+        env:
+          MODULE: ${{ steps.module.outputs.module }}
+          VERSION: ${{ steps.module.outputs.version }}
+          VERSION_FILES: ${{ steps.module.outputs.version_files }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERSION_FILES" ]; then
+            echo "Module '$MODULE' has no version_files; nothing to check"
+            exit 0
+          fi
+          FAILED=0
+          while IFS= read -r VERSION_FILE; do
+            [ -z "$VERSION_FILE" ] && continue
+            if [ ! -f "$VERSION_FILE" ]; then
+              echo "::error::version_files entry not found: $VERSION_FILE"
+              FAILED=1
+              continue
+            fi
+            # Go's constant carries a `v` prefix (`const version = "v2.4.0"`);
+            # strip it so the comparison matches the bare tag version.
+            FILE_VERSION=$(grep -E '^const version[[:space:]]*=[[:space:]]*"v[^"]+"' "$VERSION_FILE" \
+              | head -1 \
+              | sed -E 's/.*"v([^"]+)".*/\1/' || true)
+            if [ -z "$FILE_VERSION" ]; then
+              echo "::error::Could not parse version constant from $VERSION_FILE"
+              FAILED=1
+            elif [ "$VERSION" != "$FILE_VERSION" ]; then
+              echo "::error::Tag version '$VERSION' does not match $VERSION_FILE version '$FILE_VERSION'"
+              FAILED=1
+            else
+              echo "Version confirmed: $FILE_VERSION ($VERSION_FILE)"
+            fi
+          done <<< "$VERSION_FILES"
+          exit "$FAILED"
 
       - name: Setup Go
         uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5  # v5.5.0
