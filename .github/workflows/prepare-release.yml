@@ -109,16 +109,20 @@ jobs:
           VERSION_FILES: ${{ steps.config.outputs.version_files }}
         run: |
           set -euo pipefail
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            sed -i -E "s/^([[:space:]]*(const[[:space:]]+)?version[[:space:]]*=[[:space:]]*)\"v[^\"]*\"/\1\"v${VERSION}\"/" "$file"
-            if ! grep -qE "^[[:space:]]*(const[[:space:]]+)?version[[:space:]]*=[[:space:]]*\"v${VERSION//./\\.}\"" "$file"; then
-              echo "::error::Could not bump the version constant in $file"
+          while IFS= read -r vf; do
+            [ -z "$vf" ] && continue
+            if [ ! -f "$vf" ]; then
+              echo "::error::version_files entry not found: $vf"
               exit 1
             fi
-            echo "Updated $file:"
-            grep -nE "^[[:space:]]*(const[[:space:]]+)?version[[:space:]]*=" "$file"
-            git add "$file"
+            if ! grep -E '^const version[[:space:]]*=[[:space:]]*"v[^"]+"' "$vf" >/dev/null; then
+              echo "::error::No version constant found in $vf"
+              exit 1
+            fi
+            OLD=$(grep -E '^const version[[:space:]]*=[[:space:]]*"v[^"]+"' "$vf" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "Bumping ${vf}: ${OLD} -> v${VERSION}"
+            sed -i.bak -E "s|^const version[[:space:]]*=[[:space:]]*\"v[^\"]+\"|const version = \"v${VERSION}\"|" "$vf"
+            rm -f "${vf}.bak"
           done <<< "$VERSION_FILES"
 
       - name: Update README version header
@@ -161,12 +165,17 @@ jobs:
           MODULE: ${{ inputs.module }}
           VERSION: ${{ inputs.version }}
           BRANCH: ${{ steps.config.outputs.branch }}
+          VERSION_FILES: ${{ steps.config.outputs.version_files }}
           CHANGELOG_FILE: ${{ steps.config.outputs.changelog }}
           README: ${{ steps.config.outputs.readme }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "$CHANGELOG_FILE" "$README"
+          while IFS= read -r FILE; do
+            [ -z "$FILE" ] && continue
+            git add "$FILE"
+          done <<< "$VERSION_FILES"
           git commit -m "release: prepare ${MODULE} ${VERSION}"
           git push origin "$BRANCH"
 
