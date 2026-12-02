@@ -57,7 +57,7 @@ jobs:
           {
             echo "tag=${TAG_PREFIX}${VERSION}"
             echo "go_mod=$(echo "$MODULE_CONFIG" | jq -r '.go_mod')"
-            # Newline-separated list of Go source files holding the `version = "vX.Y.Z"` constant.
+            # Newline-separated list of Go source files holding the `version = "vX.Y.Z"` constant (version.go for analytics).
             echo "version_files<<EOF"
             echo "$MODULE_CONFIG" | jq -r '.version_files[]?'
             echo "EOF"
@@ -111,13 +111,13 @@ jobs:
           set -euo pipefail
           while IFS= read -r file; do
             [ -z "$file" ] && continue
-            sed -i -E "s/^([[:space:]]*version[[:space:]]*=[[:space:]]*)\"v[^\"]*\"/\1\"v${VERSION}\"/" "$file"
-            if ! grep -qE "^[[:space:]]*version[[:space:]]*=[[:space:]]*\"v${VERSION//./\\.}\"" "$file"; then
+            sed -i -E "s/^([[:space:]]*(const[[:space:]]+)?version[[:space:]]*=[[:space:]]*)\"v[^\"]*\"/\1\"v${VERSION}\"/" "$file"
+            if ! grep -qE "^[[:space:]]*(const[[:space:]]+)?version[[:space:]]*=[[:space:]]*\"v${VERSION//./\\.}\"" "$file"; then
               echo "::error::Could not bump the version constant in $file"
               exit 1
             fi
             echo "Updated $file:"
-            grep -nE "^[[:space:]]*version[[:space:]]*=" "$file"
+            grep -nE "^[[:space:]]*(const[[:space:]]+)?version[[:space:]]*=" "$file"
             git add "$file"
           done <<< "$VERSION_FILES"
 
