@@ -112,7 +112,7 @@ jobs:
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             sed -i -E "s/^([[:space:]]*version[[:space:]]*=[[:space:]]*)\"v[^\"]*\"/\1\"v${VERSION}\"/" "$file"
-            if ! grep -qE "^[[:space:]]*version[[:space:]]*=[[:space:]]*\"v${VERSION}\"" "$file"; then
+            if ! grep -qE "^[[:space:]]*version[[:space:]]*=[[:space:]]*\"v${VERSION//./\\.}\"" "$file"; then
               echo "::error::Could not bump the version constant in $file"
               exit 1
             fi
