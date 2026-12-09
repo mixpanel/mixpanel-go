@@ -1,5 +1,15 @@
 # Changelog
 
+## [v2.4.1](https://github.com/mixpanel/mixpanel-go/tree/v2.4.1) (2026-12-09)
+
+### Fixes
+- Debug HTTP output cleanup ([#118](https://github.com/mixpanel/mixpanel-go/pull/118))
+
+### Chores
+- verify version constant matches tag on publish ([#117](https://github.com/mixpanel/mixpanel-go/pull/117))
+
+[Full Changelog](https://github.com/mixpanel/mixpanel-go/compare/v2.4.0...v2.4.1)
+
 ## [v2.4.0](https://github.com/mixpanel/mixpanel-go/tree/v2.4.0) (2026-12-02)
 
 ### Features

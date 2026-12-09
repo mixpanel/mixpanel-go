@@ -2,7 +2,7 @@
 
 #  Mixpanel Go SDK
 
-##### _December 02, 2026_ - [v2.4.0](https://github.com/mixpanel/mixpanel-go/releases/tag/v2.4.0)
+##### _December 09, 2026_ - [v2.4.1](https://github.com/mixpanel/mixpanel-go/releases/tag/v2.4.1)
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/mixpanel/mixpanel-go.svg)](https://pkg.go.dev/github.com/mixpanel/mixpanel-go)
 [![Go](https://github.com/mixpanel/mixpanel-go/actions/workflows/testing.yaml/badge.svg)](https://github.com/mixpanel/mixpanel-go/actions/workflows/testing.yaml)
