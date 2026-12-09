@@ -122,10 +122,21 @@ func (d *debugHttpCalls) writeDebug(r *http.Request) error {
 		return nil
 	}
 
-	requestDump, err := httputil.DumpRequest(r, true)
+	// Dump a shallow copy so the Authorization header can be left out of the
+	// output without changing the request that is actually sent.
+	dumpReq := *r
+	dumpReq.Header = r.Header.Clone()
+	if dumpReq.Header.Get(authorizationHeader) != "" {
+		dumpReq.Header.Set(authorizationHeader, "[omitted]")
+	}
+
+	requestDump, err := httputil.DumpRequest(&dumpReq, true)
 	if err != nil {
 		return fmt.Errorf("failed to dump request %w", err)
 	}
+	// DumpRequest reads the body and replaces it on the copy; hand the
+	// re-readable body back to the original request.
+	r.Body = dumpReq.Body
 
 	_, err = d.writer.Write([]byte("-----Start Request-----\n"))
 	if err != nil {
