@@ -1,6 +1,7 @@
 package mixpanel
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"strings"
@@ -112,4 +113,41 @@ func TestProcessPeopleRequestResponse(t *testing.T) {
 		require.ErrorAs(t, err, httpErr)
 		require.Equal(t, http.StatusTeapot, httpErr.Status)
 	})
+}
+
+func TestWriteDebugOmitsAuthorizationHeader(t *testing.T) {
+	var out bytes.Buffer
+	d := &debugHttpCalls{writer: &out}
+
+	req, err := http.NewRequest(http.MethodPost, "https://api.mixpanel.com/import", strings.NewReader(`{"event":"test"}`))
+	require.NoError(t, err)
+	req.SetBasicAuth("service-account-user", "service-account-secret")
+
+	require.NoError(t, d.writeDebug(req))
+
+	dump := out.String()
+	require.Contains(t, dump, "Authorization: [omitted]")
+	require.NotContains(t, dump, "service-account-secret")
+	require.Contains(t, dump, `{"event":"test"}`)
+
+	// The request that is sent keeps its credentials and its body.
+	user, pass, ok := req.BasicAuth()
+	require.True(t, ok)
+	require.Equal(t, "service-account-user", user)
+	require.Equal(t, "service-account-secret", pass)
+
+	body, err := io.ReadAll(req.Body)
+	require.NoError(t, err)
+	require.Equal(t, `{"event":"test"}`, string(body))
+}
+
+func TestWriteDebugWithoutAuthorizationHeader(t *testing.T) {
+	var out bytes.Buffer
+	d := &debugHttpCalls{writer: &out}
+
+	req, err := http.NewRequest(http.MethodPost, "https://api.mixpanel.com/track", strings.NewReader(`{}`))
+	require.NoError(t, err)
+
+	require.NoError(t, d.writeDebug(req))
+	require.NotContains(t, out.String(), "Authorization")
 }

@@ -35,6 +35,7 @@ const (
 	propertyLibVersion = "$lib_version"
 
 	acceptHeader               = "Accept"
+	authorizationHeader        = "Authorization"
 	acceptPlainTextHeader      = "text/plain"
 	acceptJsonHeader           = "application/json"
 	contentEncodingHeader      = "Content-Encoding"
