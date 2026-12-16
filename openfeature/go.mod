@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/mixpanel/mixpanel-go/v2 v2.4.1
-	github.com/open-feature/go-sdk v1.20.1
+	github.com/open-feature/go-sdk v1.20.0
 	github.com/stretchr/testify v1.12.1
 )
 
