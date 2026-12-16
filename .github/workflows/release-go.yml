@@ -1,8 +1,9 @@
 name: Publish Go Release
 
 # Tag-triggered. Go has no registry upload — pkg.go.dev indexes directly from
-# git tags within ~30 minutes of the push. This workflow validates the tag,
-# runs tests/vet/build for the module, and creates a draft GitHub release.
+# git tags within ~30 minutes of the push. The `verify` job validates the tag
+# and runs tests/vet/build for the module; the `publish` job then creates a
+# draft GitHub release.
 #
 # Tag patterns (one per module in .github/modules.json):
 #   - v*               -> analytics      (root module github.com/mixpanel/mixpanel-go/v2)
@@ -18,18 +19,19 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write   # create the draft GitHub release
+  contents: read
 
 jobs:
-  publish:
-    name: "Publish ${{ github.ref_name }}"
+  verify:
+    name: "Verify ${{ github.ref_name }}"
     runs-on: ubuntu-latest
-    environment: release
     timeout-minutes: 20
-
-    # One-time setup is required:
-    #   - GitHub Environment named `release` (with required reviewers if desired)
-    #   - Tag rulesets restricting `v*` and `openfeature/v*` to the default branch
+    outputs:
+      module: ${{ steps.module.outputs.module }}
+      version: ${{ steps.module.outputs.version }}
+      tag_prefix: ${{ steps.module.outputs.tag_prefix }}
+      changelog: ${{ steps.module.outputs.changelog }}
+      package_name: ${{ steps.module.outputs.package_name }}
 
     steps:
       - name: Checkout tagged commit
@@ -147,10 +149,29 @@ jobs:
           go vet ./...
           go build ./...
 
+  publish:
+    name: "Publish ${{ github.ref_name }}"
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 10
+    permissions:
+      contents: write   # create the draft GitHub release
+
+    # One-time setup is required:
+    #   - GitHub Environment named `release` (with required reviewers if desired)
+    #   - Tag rulesets restricting `v*` and `openfeature/v*` to the default branch
+
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+
       - name: Extract changelog section for tag
         env:
           TAG: ${{ github.ref_name }}
-          CHANGELOG: ${{ steps.module.outputs.changelog }}
+          CHANGELOG: ${{ needs.verify.outputs.changelog }}
         run: |
           # Extract this tag's section from CHANGELOG.md via a sed range.
           # The address `\@^## \[TAG\]@,\@^## \[@` selects from the version
@@ -189,10 +210,10 @@ jobs:
         # minutes; this just nudges it. Never fail the workflow on this step.
         continue-on-error: true
         env:
-          PACKAGE_NAME: ${{ steps.module.outputs.package_name }}
+          PACKAGE_NAME: ${{ needs.verify.outputs.package_name }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ steps.module.outputs.version }}
-          TAG_PREFIX: ${{ steps.module.outputs.tag_prefix }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          TAG_PREFIX: ${{ needs.verify.outputs.tag_prefix }}
         run: |
           # The Go module proxy uses the module's import path (the same string
           # as `module` in go.mod) as its query path. For submodules, the
@@ -210,9 +231,9 @@ jobs:
 
       - name: Summary
         env:
-          MODULE: ${{ steps.module.outputs.module }}
-          VERSION: ${{ steps.module.outputs.version }}
-          PACKAGE_NAME: ${{ steps.module.outputs.package_name }}
+          MODULE: ${{ needs.verify.outputs.module }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PACKAGE_NAME: ${{ needs.verify.outputs.package_name }}
           TAG: ${{ github.ref_name }}
         run: |
           {
